@@ -1,74 +1,82 @@
+# ReservaTech independiente
 
-# Descargar el código fuente
+Java 20, Maven 3.9.x y PostgreSQL local. Sin Docker ni proyecto padre.
+Compatible con el contrato UDP JSON de ProyectoJava.rar (el archivo con ConsultaClimaController, ServicioConsultaClima y ClimaTechDAO).
 
-  - Ubicación del proyecto: https://gitlab.com/fmancia/sd/tree/master/lab-socket/ProyectoJava
+## Ejecutar
 
-  - Clonar Proyecto
-      `git clone git@gitlab.com:fmancia/sd.git`
- ó bien
-      `git clone https://gitlab.com/fmancia/sd.git`
+1. Descomprimí en una carpeta nueva. Abrí PowerShell en ReservaTech, donde está pom.xml.
+2. Comprobá java -version y mvn -version: Maven debe usar el JDK 20.
+3. Compilá:
 
-  - Verificar que el directorio dentro de su disco: /lab-socket/ProyectoJava  (En ese directorio se encuentra la práctica de sockets tcp/upd)
+```powershell
+mvn clean package
+```
 
+4. Con PostgreSQL iniciado y tu base reservatech disponible, configurá y ejecutá:
 
-# Instalar software base
+```powershell
+$env:DB_PASSWORD="TU_PASSWORD"
+$env:CLIMATECH_HOST="192.168.1.50"
+$env:CLIMATECH_UDP_PORT="5001"
+java -jar target/reservatech-1.0.0.jar
+```
 
-  - 1. Instalar servidor de base de datos PostgreSQL: https://www.postgresql.org/
+Usá localhost si ClimaTech está en tu misma PC; de lo contrario, la IP de tu compañero.
+Él debe iniciar el ClimaTech original y permitir UDP 5001 desde tu equipo.
+El error del servidor TCP de aquel proyecto es independiente del servicio UDP: verificá que UDP siga activo.
+Este proyecto no modifica ni inicia ClimaTech.
 
-  - 2. Instalar el JDK de Java (para esta práctica es JDK1.8 o JDK8). https://www.oracle.com/java/technologies/downloads/#java8
-  
-    - 2.1. Asegurarse que este configurado la variable de entorno PATH con la carpeta "bin" correspondiente al JDK (no al JRE).
+5. En otra terminal en ReservaTech:
 
-    - 2.2. Asegurarse que este configurado la variable de entorno JAVA_HOME apuntando a la carpeta de JDK sin incluir la subcarpeta "bin". Ej: 
+```powershell
+java -cp target/reservatech-1.0.0.jar py.una.reservatech.client.ReservaTechClient
+```
 
+Comandos:
 
-  - 3. Instalar Maven: https://maven.apache.org/install.html 
+```text
+LISTAR_CANCHAS
+LISTAR_DISPONIBILIDAD|1|AAAA-MM-DD
+CONSULTAR|1|AAAA-MM-DD|18:00|19:00
+RESERVAR|1|AAAA-MM-DD|18:00|19:00|Juan Perez
+```
 
-    - 3.1. Asegurarse que este configurado la variable de entorno PATH con la carpeta correspondiente a maven.
+Usá una fecha entre hoy y los próximos seis días.
+No uses el ClimaTech de texto separado por barras de la entrega anterior.
 
-  - 4. Instalar un IDE, Ejemplo: Visual Studio Code, Eclipse, etc
+## Base existente
 
+Podés conservar la base reservatech que ya funciona, incluidas las columnas latitud, longitud, fecha_alquiler, hora_inicio y hora_fin agregadas en la conversación.
+Si empezás desde cero, creá la base reservatech en pgAdmin y la aplicación creará las tablas.
+El esquema de referencia está en database/reservatech_schema.sql.
+Variables opcionales: DB_HOST (localhost), DB_PORT (5432), DB_USER (postgres), RESERVATECH_DB_NAME (reservatech).
+Las variables se configuran en la terminal que inicia el servidor.
 
-# Base de datos
+## Contrato de ClimaTech original
 
-  - Deberá crear una base de datos Postgresql con llamada “sd”
-  - Deberá crear estructura cuyo script de creación está en el repositorio en el
-directorio: “BaseDatos”.
-  - Deberá configurar en la clase py.una.bd.Bd.java lo siguiente:
-      - IP, puerto y nombre de la BD (variable url)
-      - Usuario y Password del postgresql (variables user y password)
+Solicitud UDP, puerto 5001:
 
+```json
+{"servicio":"clima_actual","ubicacion":{"latitud":-25.2637,"longitud":-57.5759},"unidad_temperatura":"celsius"}
+```
 
-# UDP, Protocolo de Datagramas de Usuario (datagramas)
-◦ Servidor UDP
-▪ Ejecutar Clase servidor py.una.server.udp.UDPServer (Puede ejecutar en una
-consola aparte o desde el IDE)
-▪ Solo puede ejecutar uno a la vez.
-▪ Intente ejecutar y se generará un error similar a java.net.BindException:
-Address already in use: Cannot bind
-◦ Cliente UDP
-▪ Ejecutar Clase servidor py.una.server.udp.UDPClient (Puede ejecutar en una
-consola aparte o desde el IDE)
-▪ Puede Ejecutar varios clientes en simultáneo.
+Respuesta:
 
-# TCP, Protocolo de Control de Transmisión (flujo)
-◦ Servidor TCP, Una petición de un solo cliente.
-◦ Servidor TCP, Varias peticiones de un solo cliente.
-◦ Servidor TCP, Varias peticiones de varios clientes (Multi-hilo)
+```json
+{"ubicacion":"Estación Asunción Centro","fecha_hora_medicion":"2026-09-17 12:00:00.0","temperatura":28.5,"sensacion_termica":30.0,"condicion":"Despejado","probabilidad_lluvia":10}
+```
 
+Errores: {"error":"mensaje"}. Tiempo de espera predeterminado: 10 segundos (CLIMATECH_TIMEOUT_MS).
+No requiere TCP 5002 ni acceso de ReservaTech a la base climatech.
+El cliente admite números enteros y decimales y envía coordenadas Double, como requiere el controlador original.
+ClimaTech selecciona la estación por cercanía; no devuelve id_estacion. En consultas_clima.id_estacion_clima se conserva la referencia configurada de la cancha, no un ID confirmado por el servicio.
+La salida TCP muestra UBICACION_CLIMA y FECHA_MEDICION.
 
-# Verificación con comando netstat:
- - Windows:
+El clima es la última medición almacenada, no un pronóstico para el horario reservado. El seed original genera valores aleatorios; un rechazo por lluvia o tormenta puede ser correcto.
 
-`netstat -a -b -p udp` 
+## Pruebas
 
-`netstat -a -b -p tcp`
- - Unix/Linux:
-
-`netstat -upnl`
-
-`netstat -tpnl`
-
-
-
-Fuente: https://grado.pol.una.py/pluginfile.php/286807/mod_resource/content/1/LAB-01_SOCKETS.pdf
+mvn test ejecuta pruebas del contrato JSON mediante un servidor UDP simulado, números enteros, acentos, respuesta de error, respuesta incompleta y timeout.
+Estas pruebas no sustituyen la integración con PostgreSQL y el servidor real de tu compañero.
+El entorno de preparación tiene Java 17; no se validó aquí Maven con JDK 20. El pom configura release 20.
